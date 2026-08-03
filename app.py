@@ -3,12 +3,30 @@ from pdf_utils import extract_chunks_from_pdf, find_relevant_chunks
 from llm_utils import generate_answer
 
 st.set_page_config(page_title="PDF Assistant", page_icon="📄", layout="wide")
-st.title("📄 Smart PDF Chat Tool")
+st.title("📄 Multi-Provider PDF Chat Tool")
 
-# Sidebar - API Key and File Upload
+# Sidebar - API Key and Provider Selection
 with st.sidebar:
-    st.header("1. Setup & Upload")
-    api_key = st.text_input("OpenAI API Key", type="password")
+    st.header("1. Select Provider & Setup")
+    
+    # Provider Dropdown
+    provider = st.selectbox(
+        "Choose AI Provider:",
+        ("Groq (Free/Llama 3)", "Google Gemini", "OpenAI")
+    )
+    
+    # Key input dynamic help text
+    if provider == "Groq (Free/Llama 3)":
+        key_label = "Groq API Key (Starts with gsk_)"
+    elif provider == "Google Gemini":
+        key_label = "Gemini API Key"
+    else:
+        key_label = "OpenAI API Key (Starts with sk-)"
+        
+    api_key = st.text_input(key_label, type="password")
+    
+    st.divider()
+    st.header("2. Upload Document")
     uploaded_file = st.file_uploader("Upload a PDF Document", type=["pdf"])
     
     if st.button("Clear Chat History"):
@@ -41,7 +59,7 @@ for message in st.session_state.messages:
 # Chat Input & Reaction Flow
 if user_query := st.chat_input("Ask a question about your document..."):
     if not api_key:
-        st.error("Please enter your OpenAI API key in the sidebar.")
+        st.error(f"Please enter your {provider} API key in the sidebar.")
     elif not st.session_state.pdf_chunks:
         st.error("Please upload a valid PDF document first.")
     else:
@@ -52,18 +70,21 @@ if user_query := st.chat_input("Ask a question about your document..."):
 
         # Retrieve & Answer
         with st.chat_message("assistant"):
-            with st.spinner("Analyzing document..."):
+            with st.spinner(f"Analyzing document with {provider}..."):
                 top_chunks = find_relevant_chunks(user_query, st.session_state.pdf_chunks)
-                answer = generate_answer(user_query, top_chunks, api_key)
+                answer = generate_answer(user_query, top_chunks, api_key, provider)
                 
                 st.markdown(answer)
-                with st.expander("🔍 View Context Sources"):
-                    for src in top_chunks:
-                        st.caption(f"**Page {src['page']}**: {src['text'][:150]}...")
+                
+                # Show sources if successfully returned an answer
+                if not answer.startswith("⚠️"):
+                    with st.expander("🔍 View Context Sources"):
+                        for src in top_chunks:
+                            st.caption(f"**Page {src['page']}**: {src['text'][:150]}...")
 
         # Save assistant message
         st.session_state.messages.append({
             "role": "assistant",
             "content": answer,
-            "sources": top_chunks
+            "sources": top_chunks if not answer.startswith("⚠️") else []
         })
