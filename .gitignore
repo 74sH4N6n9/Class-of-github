@@ -1,0 +1,7 @@
+# Ignore sensitive files
+openai api key.txt
+.env
+
+# Ignore virtual environments & python cache
+.venv/
+__pycache__/

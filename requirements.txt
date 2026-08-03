@@ -1,0 +1,7 @@
+requirements.txt
+pip install pypdf
+
+streamlit
+pypdf
+openai
+python-dotenv
